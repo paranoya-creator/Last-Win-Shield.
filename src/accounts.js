@@ -11,7 +11,8 @@ import {
   findUserByEmail,
   createUserSession,
   findUserBySessionHash,
-  deleteUserSession
+  deleteUserSession,
+  updateUserPasswordAndRevokeSessions
 } from "./db.js";
 
 const scrypt = promisify(scryptCallback);
@@ -68,4 +69,16 @@ export async function getSessionUser(token) {
 export async function revokeSession(token) {
   if (typeof token !== "string" || token.length < 40 || token.length > 100) return;
   await deleteUserSession(hashToken(token));
+}
+
+
+export async function changeAccountPassword(userId, currentPassword, newPassword) {
+  const { findUserById } = await import("./db.js");
+  const user = await findUserById(userId);
+  if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
+    return { changed: false };
+  }
+  const passwordHash = await hashPassword(newPassword);
+  const revokedSessions = await updateUserPasswordAndRevokeSessions(userId, passwordHash);
+  return { changed: true, revokedSessions };
 }
