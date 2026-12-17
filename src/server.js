@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { analyzeUrl } from "./analyzer.js";
 import { authorizeRequest, consumeRateLimit } from "./security.js";
 import { databaseHealth, recordScan, closeDatabase } from "./db.js";
+import { checkUrlReputation } from "./threat-intel.js";
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const MAX_BODY = 8192;
@@ -32,6 +33,13 @@ const server = createServer(async (req, res) => {
       const data = await readJson(req);
       if (typeof data.url !== "string") return send(res, 400, {error:"Поле url обязательно и должно быть строкой."});
       const result = analyzeUrl(data.url);
+      result.threatIntelligence = await checkUrlReputation(data.url);
+      if (result.threatIntelligence.status === "match") {
+        result.risk = "high";
+        result.score = 100;
+        result.reasons = [...result.reasons, "Провайдер Google Safe Browsing сообщил об известной угрозе."];
+        result.advice = ["Не открывайте ссылку.", "Если вы уже открыли её, закройте страницу и не вводите данные.", "При вводе пароля смените его через официальный сайт и завершите неизвестные сеансы."];
+      }
       try { await recordScan({submittedUrl:data.url,result}); } catch (error) { console.error("Scan persistence failed:", error.message); }
       return send(res, 200, result);
     } catch (error) { return send(res, error.statusCode ?? 400, {error:error.message ?? "Ошибка запроса."}); }
