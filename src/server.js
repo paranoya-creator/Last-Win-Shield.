@@ -1,4 +1,7 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { analyzeUrl } from "./analyzer.js";
 import { buildCyberAnalysis } from "./ai-analyst.js";
 import { authorizeRequest, consumeRateLimit } from "./security.js";
@@ -7,7 +10,8 @@ import { checkUrlReputation } from "./threat-intel.js";
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const MAX_BODY = 8192;
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
+const ROOT = dirname(fileURLToPath(import.meta.url));
 function send(res, status, data) {
   res.writeHead(status, {"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"});
   res.end(JSON.stringify(data));
@@ -27,6 +31,16 @@ async function readJson(req) {
 }
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+  if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+    try {
+      const page = await readFile(join(ROOT, "../public/index.html"));
+      res.writeHead(200, {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","content-security-policy":"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"});
+      return res.end(page);
+    } catch (error) {
+      console.error("Web interface unavailable:", error.message);
+      return send(res, 503, {error:"Веб-интерфейс пока недоступен."});
+    }
+  }
   if (req.method === "GET" && pathname === "/health") {
     const database = await databaseHealth();
     const degraded = database.configured && !database.ok;
