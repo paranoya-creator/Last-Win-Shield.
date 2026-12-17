@@ -81,3 +81,39 @@ export async function getUserScanHistory(userId, limit = 50) {
   );
   return result.rows;
 }
+
+
+export async function updateUserPasswordAndRevokeSessions(userId, passwordHash) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query(
+      "UPDATE users SET password_hash=$2 WHERE id=$1 RETURNING id",
+      [userId, passwordHash]
+    );
+    if (!updated.rowCount) throw new Error("Account not found.");
+    const revoked = await client.query(
+      "DELETE FROM user_sessions WHERE user_id=$1",
+      [userId]
+    );
+    await client.query("COMMIT");
+    return revoked.rowCount ?? 0;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function findUserById(userId) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const result = await pool.query(
+    "SELECT id,email,password_hash,created_at FROM users WHERE id=$1 LIMIT 1",
+    [userId]
+  );
+  return result.rows[0] ?? null;
+}
