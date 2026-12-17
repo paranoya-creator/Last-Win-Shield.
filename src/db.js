@@ -10,11 +10,11 @@ export async function databaseHealth() {
   try { const pool = await getPool(); await pool.query("SELECT 1"); return {configured:true,ok:true}; }
   catch { return {configured:true,ok:false}; }
 }
-export async function recordScan({submittedUrl,result}) {
+export async function recordScan({submittedUrl,result,userId = null}) {
   const pool = await getPool();
   if (!pool) return false;
   const urlHash = createHash("sha256").update(submittedUrl).digest("hex");
-  await pool.query("INSERT INTO scan_events (url_sha256, hostname, risk, score, reasons) VALUES ($1, $2, $3, $4, $5)",[urlHash,result.hostname ?? null,result.risk,result.score,result.reasons ?? []]);
+  await pool.query("INSERT INTO scan_events (url_sha256, hostname, risk, score, reasons, user_id) VALUES ($1, $2, $3, $4, $5, $6)",[urlHash,result.hostname ?? null,result.risk,result.score,result.reasons ?? [],userId]);
   return true;
 }
 export async function closeDatabase() {
@@ -63,4 +63,15 @@ export async function deleteUserSession(tokenHash) {
   const pool = await getPool();
   if (!pool) return;
   await pool.query("DELETE FROM user_sessions WHERE token_sha256=$1",[tokenHash]);
+}
+
+export async function getUserScanHistory(userId, limit = 50) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 50));
+  const result = await pool.query(
+    "SELECT id,hostname,risk,score,reasons,created_at FROM scan_events WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2",
+    [userId,safeLimit]
+  );
+  return result.rows;
 }
