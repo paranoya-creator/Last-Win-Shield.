@@ -7,7 +7,7 @@ import { buildCyberAnalysis } from "./ai-analyst.js";
 import { authorizeRequest, consumeRateLimit, consumeAuthRateLimit } from "./security.js";
 import { databaseHealth, recordScan, getUserScanHistory, deleteAllUserSessions, closeDatabase } from "./db.js";
 import { checkUrlReputation } from "./threat-intel.js";
-import { registerAccount, authenticateAccount, issueSession, getSessionUser, revokeSession } from "./accounts.js";
+import { registerAccount, authenticateAccount, issueSession, getSessionUser, revokeSession, changeAccountPassword } from "./accounts.js";
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const MAX_BODY = 8192;
@@ -133,6 +133,27 @@ const server = createServer(async (req, res) => {
       } catch (error) {
         console.error("Session lookup failed:", error.message);
         return send(res, 503, {error:"Не удалось проверить сессию."});
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/v1/auth/change-password") {
+      try {
+        const user = await getSessionUser(readCookie(req.headers.cookie, "lws_session"));
+        if (!user) return send(res, 401, {error:"Войдите в аккаунт, чтобы изменить пароль."});
+        const data = await readJson(req);
+        const currentPassword = typeof data.currentPassword === "string" ? data.currentPassword : "";
+        const newPassword = typeof data.newPassword === "string" ? data.newPassword : "";
+        if (!currentPassword || newPassword.length < 12 || newPassword.length > 128) {
+          return send(res, 400, {error:"Введите текущий пароль и новый пароль длиной от 12 до 128 символов."});
+        }
+        const changed = await changeAccountPassword(user.id, currentPassword, newPassword);
+        if (!changed.changed) return send(res, 400, {error:"Текущий пароль указан неверно."});
+        const session = await issueSession(user.id);
+        res.setHeader("set-cookie", sessionCookie(session.token));
+        return send(res, 200, {status:"password_changed",revokedSessions:changed.revokedSessions});
+      } catch (error) {
+        console.error("Password change failed:", error.message);
+        return send(res, 500, {error:"Не удалось изменить пароль."});
       }
     }
 
