@@ -23,3 +23,44 @@ export async function closeDatabase() {
   if (pool) await pool.end();
   poolPromise = undefined;
 }
+
+export async function createUser({id,email,passwordHash}) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const result = await pool.query(
+    "INSERT INTO users (id,email,password_hash) VALUES ($1,$2,$3) RETURNING id,email,created_at",
+    [id,email,passwordHash]
+  );
+  return result.rows[0];
+}
+export async function findUserByEmail(email) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const result = await pool.query(
+    "SELECT id,email,password_hash,created_at FROM users WHERE email = $1 LIMIT 1",
+    [email]
+  );
+  return result.rows[0] ?? null;
+}
+export async function createUserSession({userId,tokenHash,expiresAt}) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  await pool.query(
+    "INSERT INTO user_sessions (user_id,token_sha256,expires_at) VALUES ($1,$2,$3)",
+    [userId,tokenHash,expiresAt]
+  );
+}
+export async function findUserBySessionHash(tokenHash) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const result = await pool.query(
+    "SELECT u.id,u.email,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_sha256=$1 AND s.expires_at>NOW() LIMIT 1",
+    [tokenHash]
+  );
+  return result.rows[0] ?? null;
+}
+export async function deleteUserSession(tokenHash) {
+  const pool = await getPool();
+  if (!pool) return;
+  await pool.query("DELETE FROM user_sessions WHERE token_sha256=$1",[tokenHash]);
+}
