@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { analyzeUrl } from "./analyzer.js";
 import { buildCyberAnalysis } from "./ai-analyst.js";
 import { authorizeRequest, consumeRateLimit, consumeAuthRateLimit } from "./security.js";
-import { databaseHealth, recordScan, getUserScanHistory, closeDatabase } from "./db.js";
+import { databaseHealth, recordScan, getUserScanHistory, deleteAllUserSessions, closeDatabase } from "./db.js";
 import { checkUrlReputation } from "./threat-intel.js";
 import { registerAccount, authenticateAccount, issueSession, getSessionUser, revokeSession } from "./accounts.js";
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
@@ -133,6 +133,19 @@ const server = createServer(async (req, res) => {
       } catch (error) {
         console.error("Session lookup failed:", error.message);
         return send(res, 503, {error:"Не удалось проверить сессию."});
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/v1/auth/logout-all") {
+      try {
+        const user = await getSessionUser(readCookie(req.headers.cookie, "lws_session"));
+        if (!user) return send(res, 401, {error:"Войдите в аккаунт, чтобы завершить сеансы на всех устройствах."});
+        const revokedSessions = await deleteAllUserSessions(user.id);
+        res.setHeader("set-cookie", sessionCookie("", 0));
+        return send(res, 200, {status:"all_sessions_revoked",revokedSessions});
+      } catch (error) {
+        console.error("Global logout failed:", error.message);
+        return send(res, 500, {error:"Не удалось завершить сеансы на всех устройствах."});
       }
     }
 
