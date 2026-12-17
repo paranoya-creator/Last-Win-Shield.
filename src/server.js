@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { analyzeUrl } from "./analyzer.js";
 import { buildCyberAnalysis } from "./ai-analyst.js";
 import { authorizeRequest, consumeRateLimit } from "./security.js";
-import { databaseHealth, recordScan, closeDatabase } from "./db.js";
+import { databaseHealth, recordScan, getUserScanHistory, closeDatabase } from "./db.js";
 import { checkUrlReputation } from "./threat-intel.js";
 import { registerAccount, authenticateAccount, issueSession, getSessionUser, revokeSession } from "./accounts.js";
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
@@ -140,7 +140,35 @@ const server = createServer(async (req, res) => {
     return send(res, 404, {error:"Not found"});
   }
 
-  if (!authorizeRequest(req)) return send(res, 401, {error:"Требуется действительный API-ключ."});
+  if (req.method === "GET" && pathname === "/api/v1/scans") {
+    try {
+      const user = await getSessionUser(readCookie(req.headers.cookie, "lws_session"));
+      if (!user) return send(res, 401, {error:"Войдите в аккаунт, чтобы открыть историю проверок."});
+      const history = await getUserScanHistory(user.id, new URL(req.url ?? "/", "http://localhost").searchParams.get("limit"));
+      return send(res, 200, {items:history.map((item) => ({
+        id:item.id,
+        hostname:item.hostname,
+        risk:item.risk,
+        score:item.score,
+        reasons:item.reasons,
+        createdAt:item.created_at
+      }))});
+    } catch (error) {
+      console.error("Scan history failed:", error.message);
+      return send(res, 503, {error:"История проверок временно недоступна."});
+    }
+  }
+
+  let sessionUser = null;
+  if (!authorizeRequest(req)) {
+    try {
+      sessionUser = await getSessionUser(readCookie(req.headers.cookie, "lws_session"));
+    } catch (error) {
+      console.error("Session authorization failed:", error.message);
+      return send(res, 503, {error:"Не удалось проверить сессию."});
+    }
+    if (!sessionUser) return send(res, 401, {error:"Требуется вход в аккаунт или действительный API-ключ."});
+  }
   if (req.method === "POST" && pathname === "/api/v1/analyze-url") {
     try {
       const data = await readJson(req);
@@ -156,7 +184,7 @@ const server = createServer(async (req, res) => {
         result.advice = ["Не открывайте ссылку.", "Если вы уже открыли её, закройте страницу и не вводите данные.", "При вводе пароля смените его через официальный сайт и завершите неизвестные сеансы."];
       }
       result.analyst = buildCyberAnalysis({analysis:result,threatIntelligence:result.threatIntelligence});
-      try { await recordScan({submittedUrl:data.url,result}); }
+      try { await recordScan({submittedUrl:data.url,result,userId:sessionUser?.id ?? null}); }
       catch (error) { console.error("Scan persistence failed:", error.message); }
       return send(res, 200, result);
     } catch (error) {
