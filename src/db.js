@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 let poolPromise;
 async function getPool() {
   if (!process.env.DATABASE_URL) return null;
@@ -12,7 +13,8 @@ export async function databaseHealth() {
 export async function recordScan({submittedUrl,result}) {
   const pool = await getPool();
   if (!pool) return false;
-  await pool.query("INSERT INTO scan_events (submitted_url, hostname, risk, score, reasons) VALUES ($1, $2, $3, $4, $5)",[submittedUrl.slice(0,2048),result.hostname ?? null,result.risk,result.score,result.reasons ?? []]);
+  const urlHash = createHash("sha256").update(submittedUrl).digest("hex");
+  await pool.query("INSERT INTO scan_events (url_sha256, hostname, risk, score, reasons) VALUES ($1, $2, $3, $4, $5)",[urlHash,result.hostname ?? null,result.risk,result.score,result.reasons ?? []]);
   return true;
 }
 export async function closeDatabase() {
