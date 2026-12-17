@@ -28,3 +28,16 @@ test("rate limiter blocks request 61 in a one-minute window", () => {
   assert.equal(result.allowed, false);
   assert.equal(result.remaining, 0);
 });
+
+test("authentication rate limiter blocks the 11th attempt in 15 minutes", async () => {
+  const { consumeAuthRateLimit } = await import("../src/security.js");
+  const req = { socket: { remoteAddress: "auth-test-client" } };
+  let result;
+  for (let i = 0; i < 10; i++) result = consumeAuthRateLimit(req, 5_000);
+  assert.equal(result.allowed, true);
+  result = consumeAuthRateLimit(req, 5_000);
+  assert.equal(result.allowed, false);
+  assert.equal(result.remaining, 0);
+  result = consumeAuthRateLimit(req, 905_001);
+  assert.equal(result.allowed, true);
+});
