@@ -1,21 +1,19 @@
 # Last Win Shield — roadmap
 
 ## Phase 1: API foundation
-- Node.js HTTP API and health endpoint.
-- Strict URL parsing and conservative heuristic risk scoring.
-- Clear advice and explicit limitations.
-- Automated tests.
+- Node.js HTTP API, health endpoint, URL validation, conservative heuristic scoring.
+- Authentication, rate limiting, security headers, automated tests.
 
-## Phase 2: Threat intelligence
-- Integrate reputable domain and URL reputation providers.
-- Cache verdicts with timestamps and provider attribution.
-- File hash and file reputation checks; never execute submitted files.
-- Rate limiting, authentication, audit logging, abuse controls.
+## Phase 2: Threat intelligence and persistence
+- Optional Google Safe Browsing reputation adapter with explicit unavailable/not-configured states.
+- PostgreSQL scan history stores a SHA-256 URL hash rather than the submitted full URL.
+- Database migrations and health reporting.
 
-## Phase 3: AI Cyber Analyst
-- Explain evidence, likely consequences, and incident-response steps in plain language.
-- Separate verified indicators from heuristic signals and AI-generated hypotheses.
-- Never label an unverified URL definitely safe or malicious.
+## Phase 3: Cyber Analyst
+- Evidence-based Russian explanations of findings, possible consequences, and recommended actions.
+- Clear separation of heuristic signals, provider matches, and model-generated content.
+- Current implementation uses deterministic templates; no generative AI model is connected yet.
+- Never label a URL definitely safe based only on the absence of a reputation match.
 
 ## Phase 4: Clients and integrations
 - Web dashboard and browser integration.
