@@ -25,7 +25,7 @@ All endpoints are served from the same origin as the web interface.
 | POST | `/api/v1/analyze-url` | Analyze a URL; accepts a valid account session or API key |
 | GET | `/api/v1/scans` | Read the signed-in user's scan history |
 
-Registration and login accept JSON with `email` and `password`. Passwords must contain 12–128 characters. Sessions use random opaque tokens in HttpOnly, SameSite=Strict cookies; only SHA-256 token hashes are stored in PostgreSQL. Production cookies include Secure. Passwords are stored using salted scrypt hashes.
+Registration and login accept JSON with `email` and `password`. Passwords must contain 12–128 characters. Sessions use random opaque tokens in HttpOnly, SameSite=Strict cookies; only SHA-256 token hashes are stored in PostgreSQL. Production cookies include Secure. Passwords are stored using salted scrypt hashes. Authentication POST routes are throttled to 10 attempts per IP per 15 minutes. State-changing browser requests using a session cookie require a matching Origin host; requests without an Origin header are rejected. API-key integrations remain separate from cookie-based browser sessions.
 
 Scan history stores only a URL hash, hostname, risk, score, reasons, and timestamp. It does not store the submitted full URL or its query string.
 
