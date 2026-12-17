@@ -21,7 +21,7 @@ All endpoints are served from the same origin as the web interface.
 | POST | `/api/v1/auth/register` | Create an account and sign in |
 | POST | `/api/v1/auth/login` | Sign in |
 | GET | `/api/v1/auth/me` | Read the current session |
-| POST | `/api/v1/auth/logout` | Revoke the current session |
+| POST | `/api/v1/auth/logout` | Revoke the current session |\n| POST | `/api/v1/auth/logout-all` | Revoke every session for the signed-in account (all devices) |
 | POST | `/api/v1/analyze-url` | Analyze a URL; accepts a valid account session or API key |
 | GET | `/api/v1/scans` | Read the signed-in user's scan history |
 
@@ -32,7 +32,7 @@ Scan history stores only a URL hash, hostname, risk, score, reasons, and timesta
 ## Current limitations
 
 - Email ownership is not verified yet. Do not treat an email address as verified identity.
-- Password reset and account deletion are not implemented yet.
+- Password reset and account deletion are not implemented yet.\n- Session revocation across all devices is available through `POST /api/v1/auth/logout-all`; the endpoint also clears the current browser cookie.
 - There is no public admin registration or default administrator account.
 - Account features require a configured PostgreSQL database and applied migrations.
 - API-key authentication remains available for integrations.
