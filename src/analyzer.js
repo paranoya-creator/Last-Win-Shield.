@@ -22,7 +22,7 @@ export function analyzeUrl(value) {
   let score=0; const reasons=[];
   const add=(points,text)=>{score+=points;reasons.push(text);};
   if(url.protocol==="http:") add(15,"Используется HTTP без шифрования.");
-  if(SHORTENERS.has(host)) add(25,"Сервис сокращения скрывает конечный адрес.");
+  if(SHORTENERS.has(host)) add(30,"Сервис сокращения скрывает конечный адрес.");
   if(host.includes("xn--")) add(30,"Домен содержит Punycode; проверьте риск подмены похожими символами.");
   if(host.split(".").length>=5) add(10,"Необычно много уровней поддоменов.");
   if(/(login|verify|wallet|secure|account|bonus|gift|claim|bank|update)/i.test(host)) add(15,"В домене есть слова, часто встречающиеся в приманках; это не доказательство атаки.");
