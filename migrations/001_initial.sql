@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS scan_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  submitted_url TEXT NOT NULL,
+  url_sha256 CHAR(64) NOT NULL,
   hostname TEXT,
   risk TEXT NOT NULL CHECK (risk IN ('low', 'medium', 'high', 'unknown')),
   score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
