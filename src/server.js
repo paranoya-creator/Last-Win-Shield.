@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { analyzeUrl } from "./analyzer.js";
 import { buildCyberAnalysis } from "./ai-analyst.js";
-import { authorizeRequest, consumeRateLimit } from "./security.js";
+import { authorizeRequest, consumeRateLimit, consumeAuthRateLimit } from "./security.js";
 import { databaseHealth, recordScan, getUserScanHistory, closeDatabase } from "./db.js";
 import { checkUrlReputation } from "./threat-intel.js";
 import { registerAccount, authenticateAccount, issueSession, getSessionUser, revokeSession } from "./accounts.js";
@@ -25,7 +25,7 @@ function sessionCookie(token, maxAge = 604800) {
 }
 function isSameOrigin(req) {
   const origin = req.headers.origin;
-  if (!origin) return true;
+  if (!origin) return false;
   try { return new URL(origin).host === req.headers.host; } catch { return false; }
 }
 function send(res, status, data) {
@@ -72,7 +72,16 @@ const server = createServer(async (req, res) => {
   }
 
   if (pathname.startsWith("/api/v1/auth/")) {
-    if (!isSameOrigin(req)) return send(res, 403, {error:"Запрос отклонён: неверный источник."});
+    if (req.method !== "GET" && !isSameOrigin(req)) return send(res, 403, {error:"Запрос отклонён: неверный источник."});
+    if (req.method === "POST") {
+      const authRate = consumeAuthRateLimit(req);
+      res.setHeader("x-auth-ratelimit-limit", String(authRate.limit));
+      res.setHeader("x-auth-ratelimit-remaining", String(authRate.remaining));
+      if (!authRate.allowed) {
+        res.setHeader("retry-after", String(authRate.retryAfter));
+        return send(res, 429, {error:"Слишком много попыток входа. Повторите позже."});
+      }
+    }
     const database = await databaseHealth();
     if (!database.configured || !database.ok) return send(res, 503, {error:"Сервис аккаунтов временно недоступен."});
 
@@ -168,6 +177,7 @@ const server = createServer(async (req, res) => {
       return send(res, 503, {error:"Не удалось проверить сессию."});
     }
     if (!sessionUser) return send(res, 401, {error:"Требуется вход в аккаунт или действительный API-ключ."});
+    if (req.method !== "GET" && !isSameOrigin(req)) return send(res, 403, {error:"Запрос отклонён: неверный источник."});
   }
   if (req.method === "POST" && pathname === "/api/v1/analyze-url") {
     try {
