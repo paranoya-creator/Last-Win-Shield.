@@ -10,7 +10,7 @@
 - Scan events store a SHA-256 hash of the submitted URL, not its raw query string or path. The hostname and risk metadata are retained.
 
 ## Current limitations
-- The analyzer does not fetch submitted URLs, download files, execute content, or query threat-intelligence providers.
+- The analyzer does not open submitted URLs or download files. If GOOGLE_SAFE_BROWSING_API_KEY is configured, the submitted URL is sent to the fixed Google Safe Browsing endpoint for reputation checking; review provider terms and privacy requirements before enabling it.
 - Heuristic risk is not a malware verdict. Low risk does not mean safe.
 - API_KEY is a shared service key, not end-user identity or account authentication.
 - Rate limiting is process-local; use a trusted gateway or shared store for multi-instance deployments.
