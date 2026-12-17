@@ -15,8 +15,7 @@ export function authorizeRequest(req) {
   return equalSecret(header.slice(7), configuredKey);
 }
 export function consumeRateLimit(req, now = Date.now()) {
-  const forwarded = req.headers["x-forwarded-for"];
-  const address = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress ?? "unknown";
+  const address = req.socket.remoteAddress ?? "unknown";
   const current = buckets.get(address);
   const bucket = !current || now - current.startedAt >= WINDOW_MS ? {startedAt:now,count:0} : current;
   bucket.count += 1;
