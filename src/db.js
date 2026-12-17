@@ -64,6 +64,12 @@ export async function deleteUserSession(tokenHash) {
   if (!pool) return;
   await pool.query("DELETE FROM user_sessions WHERE token_sha256=$1",[tokenHash]);
 }
+export async function deleteAllUserSessions(userId) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Database is not configured.");
+  const result = await pool.query("DELETE FROM user_sessions WHERE user_id=$1",[userId]);
+  return result.rowCount ?? 0;
+}
 
 export async function getUserScanHistory(userId, limit = 50) {
   const pool = await getPool();
